@@ -29,7 +29,8 @@ def retrieve(query: str, top_k: int) -> list[dict]:
                 "document_name": document_name,
                 "page_number": chunk.page_number,
                 "content": chunk.content,
-                "score": 1 - distance
+                "score": 1 - distance,
+                "flagged": chunk.flagged
             }
             for chunk, distance, document_name in rows
         ]

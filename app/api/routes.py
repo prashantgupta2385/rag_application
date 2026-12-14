@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.services.generation import generate
+from app.services.guardrails import check_groundedness
 from app.services.ingestion import ingest_pdf
 from app.services.retrieval import retrieve
 
@@ -35,9 +36,16 @@ def ingest(request: IngestRequest):
 @router.post("/query")
 def query(request: QueryRequest):
     contexts = retrieve(request.query, top_k=request.top_k)
-    answer = generate(request.query, contexts)
+
+    safe_contexts = [c for c in contexts if not c["flagged"]]
+    blocked_count = len(contexts) - len(safe_contexts)
+
+    answer = generate(request.query, safe_contexts)
+    grounded = check_groundedness(answer, safe_contexts)
 
     return {
         "answer": answer,
-        "sources": contexts
+        "sources": safe_contexts,
+        "grounded": grounded,
+        "blocked_sources": blocked_count
     }

@@ -4,6 +4,7 @@ from datetime import datetime
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     DateTime,
     ForeignKey,
     Integer,
@@ -80,6 +81,12 @@ class DocumentChunk(Base):
 
     embedding: Mapped[list[float] | None] = mapped_column(
         Vector(768)
+    )
+
+    flagged: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        server_default="false"
     )
 
     created_at: Mapped[datetime | None] = mapped_column(
