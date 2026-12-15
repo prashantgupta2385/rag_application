@@ -3,9 +3,10 @@ from app.db.models import Document, DocumentChunk
 from app.services.embeddings import generate_embedding
 
 
-def retrieve(query: str, top_k: int) -> list[dict]:
+def retrieve(query: str, top_k: int, candidate_pool: int | None = None) -> list[dict]:
 
     query_embedding = generate_embedding(query)
+    limit = candidate_pool or top_k
 
     with SessionLocal() as session:
 
@@ -18,7 +19,7 @@ def retrieve(query: str, top_k: int) -> list[dict]:
             .join(Document, Document.id == DocumentChunk.document_id)
             .filter(DocumentChunk.embedding.isnot(None))
             .order_by("distance")
-            .limit(top_k)
+            .limit(limit)
             .all()
         )
 

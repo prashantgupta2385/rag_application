@@ -4,6 +4,7 @@ from pydantic import BaseModel
 from app.services.generation import generate
 from app.services.guardrails import check_groundedness
 from app.services.ingestion import ingest_pdf
+from app.services.reranking import rerank
 from app.services.retrieval import retrieve
 
 router = APIRouter()
@@ -35,10 +36,12 @@ def ingest(request: IngestRequest):
 
 @router.post("/query")
 def query(request: QueryRequest):
-    contexts = retrieve(request.query, top_k=request.top_k)
+    candidates = retrieve(request.query, top_k=request.top_k, candidate_pool=request.top_k * 5)
 
-    safe_contexts = [c for c in contexts if not c["flagged"]]
-    blocked_count = len(contexts) - len(safe_contexts)
+    safe_candidates = [c for c in candidates if not c["flagged"]]
+    blocked_count = len(candidates) - len(safe_candidates)
+
+    safe_contexts = rerank(request.query, safe_candidates, top_k=request.top_k)
 
     answer = generate(request.query, safe_contexts)
     grounded = check_groundedness(answer, safe_contexts)
