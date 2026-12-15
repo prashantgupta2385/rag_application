@@ -3,6 +3,7 @@ from pydantic import BaseModel
 
 from app.services.agent_loop import retrieve_with_retry
 from app.services.generation import generate, generate_direct
+from app.services.grading import grade_relevance
 from app.services.guardrails import check_groundedness
 from app.services.ingestion import ingest_pdf
 from app.services.routing import route
@@ -46,15 +47,25 @@ def query(request: QueryRequest):
         }
 
     result = retrieve_with_retry(request.query, top_k=request.top_k)
-    safe_contexts = result["contexts"]
+    graded_contexts = grade_relevance(request.query, result["contexts"])
 
-    answer = generate(request.query, safe_contexts)
-    grounded = check_groundedness(answer, safe_contexts)
+    if not graded_contexts:
+        return {
+            "answer": "I don't have relevant information in the documents to answer that.",
+            "lane": lane,
+            "sources": [],
+            "grounded": False,
+            "blocked_sources": result["blocked_count"],
+            "retrieval_attempts": result["attempts"]
+        }
+
+    answer = generate(request.query, graded_contexts)
+    grounded = check_groundedness(answer, graded_contexts)
 
     return {
         "answer": answer,
         "lane": lane,
-        "sources": safe_contexts,
+        "sources": graded_contexts,
         "grounded": grounded,
         "blocked_sources": result["blocked_count"],
         "retrieval_attempts": result["attempts"]
