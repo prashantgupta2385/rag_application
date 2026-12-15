@@ -1,11 +1,10 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from app.services.agent_loop import retrieve_with_retry
 from app.services.generation import generate, generate_direct
 from app.services.guardrails import check_groundedness
 from app.services.ingestion import ingest_pdf
-from app.services.reranking import rerank
-from app.services.retrieval import retrieve
 from app.services.routing import route
 
 router = APIRouter()
@@ -46,12 +45,8 @@ def query(request: QueryRequest):
             "sources": []
         }
 
-    candidates = retrieve(request.query, top_k=request.top_k, candidate_pool=request.top_k * 5)
-
-    safe_candidates = [c for c in candidates if not c["flagged"]]
-    blocked_count = len(candidates) - len(safe_candidates)
-
-    safe_contexts = rerank(request.query, safe_candidates, top_k=request.top_k)
+    result = retrieve_with_retry(request.query, top_k=request.top_k)
+    safe_contexts = result["contexts"]
 
     answer = generate(request.query, safe_contexts)
     grounded = check_groundedness(answer, safe_contexts)
@@ -61,5 +56,6 @@ def query(request: QueryRequest):
         "lane": lane,
         "sources": safe_contexts,
         "grounded": grounded,
-        "blocked_sources": blocked_count
+        "blocked_sources": result["blocked_count"],
+        "retrieval_attempts": result["attempts"]
     }
