@@ -33,3 +33,13 @@ def generate(query: str, contexts: list[dict]) -> str:
     )
 
     return response.text
+
+
+def generate_direct(query: str) -> str:
+
+    response = client.models.generate_content(
+        model=MODEL_NAME,
+        contents=query
+    )
+
+    return response.text
